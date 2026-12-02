@@ -29,11 +29,11 @@ def interp_inputs(lat, lon):
         latitude=desired_latitude, longitude=desired_longitude)
     interp_v = ds['v10'].interp(
         latitude=desired_latitude, longitude=desired_longitude)
-    ds['interp_msl'] = ds['msl'].interp(
+    interp_msl = ds['msl'].interp(
         latitude=desired_latitude, longitude=desired_longitude)
-    ds['interp_sp'] = ds['sp'].interp(
+    interp_sp = ds['sp'].interp(
         latitude=desired_latitude, longitude=desired_longitude)
-    ds['interp_t2m'] = ds['t2m'].interp(
+    interp_t2m = ds['t2m'].interp(
         latitude=desired_latitude, longitude=desired_longitude)
 
     # Calculate Wind Speed and Direction
@@ -43,14 +43,17 @@ def interp_inputs(lat, lon):
     # Adjust wind direction to range from 0 to 360 degrees
     wind_direction = (wind_direction + 360) % 360
 
-    ds['wind_speed'] = wind_speed
-    ds['wind_direction'] = wind_direction
-
-    FEATURES = ['interp_sp', 'interp_msl',
-                'wind_speed', 'wind_direction', 'interp_t2m']
+    # Build a per-request dataset; never write into the shared module-level ds
+    features = xr.Dataset({
+        'interp_sp': interp_sp,
+        'interp_msl': interp_msl,
+        'wind_speed': wind_speed,
+        'wind_direction': wind_direction,
+        'interp_t2m': interp_t2m,
+    }).reset_coords(['latitude', 'longitude'], drop=True)
 
     # Create a Pandas dataframe from the xarray dataset
-    df = ds[FEATURES].to_dataframe()
+    df = features.to_dataframe()
     df = df.reset_index()
     df = df.set_index('valid_time')
     df = df.drop(columns=['time', 'step', 'meanSea',
